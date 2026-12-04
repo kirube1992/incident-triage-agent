@@ -1,1 +1,1 @@
-Next step: Day 3 - Build the LLM triage agent loop connecting models.py and tools/*.py
+Next step: Day 4 - Add evaluation tests / edge cases or CLI/API integration
