@@ -22,3 +22,4 @@ response.raise_for_status()
 
 reply = response.json()["candidates"][0]["content"]["parts"][0]["text"]
 print("LLM Response:", reply.strip())
+
