@@ -1,5 +1,6 @@
 import json
 import os
+from pyexpat.errors import messages
 import time
 import httpx
 from dotenv import load_dotenv
@@ -43,9 +44,9 @@ RULES:
   }
 """
 
-
 def call_gemini(messages: list[dict]) -> dict:
     """Send conversation history to Gemini with automatic retries and parse JSON."""
+    t0 = time.perf_counter()
     if not API_KEY:
         raise ValueError("Missing GEMINI_API_KEY in .env")
 
@@ -60,14 +61,37 @@ def call_gemini(messages: list[dict]) -> dict:
         try:
             response = httpx.post(MODEL_URL, headers=headers, json=payload, timeout=60.0)
             response.raise_for_status()
+            data = response.json()
+            latency = time.perf_counter() - t0
+            usage = data.get("usageMetadata", {})
+            print(
+                f"[gemini] latency={latency:.2f}s "
+                f"prompt_tokens={usage.get('promptTokenCount', '?')} "
+                f"output_tokens={usage.get('candidatesTokenCount', '?')}"
+            )
             raw_text = response.json()["candidates"][0]["content"]["parts"][0]["text"]
             return json.loads(raw_text)
-        except (httpx.ReadError, httpx.ConnectError, httpx.ReadTimeout, httpx.HTTPStatusError) as exc:
+            print("[usageMetadata]", usage)
+        # except (httpx.ReadError, httpx.ConnectError, httpx.ReadTimeout, httpx.HTTPStatusError) as exc:
+        #     if attempt == 3:
+        #         raise
+        #     print(f"Network hiccup ({exc.__class__.__name__}), retrying ({attempt}/3)...")
+        #     time.sleep(2 * attempt)
+        except httpx.HTTPStatusError as exc:
+            status = exc.response.status_code
+            print(f"HTTP {status} from Gemini: {exc.response.text}")
+            # Don't retry client bugs like 400 (bad JSON) or 401/403 (bad API key)
+            if status in (400, 401, 403, 404) or attempt == 3:
+                raise
+            # 429 rate limits often need a slightly longer pause than 2 seconds
+            wait_time = 5 * attempt if status == 429 else 2 * attempt
+            print(f"Retrying in {wait_time}s ({attempt}/3)...")
+            time.sleep(wait_time)
+        except (httpx.ReadError, httpx.ConnectError, httpx.ReadTimeout) as exc:
             if attempt == 3:
                 raise
             print(f"Network hiccup ({exc.__class__.__name__}), retrying ({attempt}/3)...")
             time.sleep(2 * attempt)
-
 
 def triage_incident(incident: IncidentInput, max_steps: int = 5) -> TriageReport:
     """Run the Observe -> Think -> Act loop until a validated TriageReport is produced."""
@@ -80,6 +104,8 @@ def triage_incident(incident: IncidentInput, max_steps: int = 5) -> TriageReport
 
     for step in range(1, max_steps + 1):
         print(f"\n--- Step {step}: Thinking ---")
+        print(f"\n--- Step {step}: messages sent to LLM ---")
+        print(json.dumps(messages, indent=2))
         decision = call_gemini(messages)
         action = decision.get("action")
 
@@ -121,7 +147,6 @@ def triage_incident(incident: IncidentInput, max_steps: int = 5) -> TriageReport
             raise RuntimeError(f"Unexpected LLM action: {decision}")
 
     raise RuntimeError(f"Agent exceeded max_steps ({max_steps}) without completing triage.")
-
 
 if __name__ == "__main__":
     sample_incident = IncidentInput(
