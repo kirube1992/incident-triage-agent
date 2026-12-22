@@ -47,6 +47,7 @@ RULES:
 def call_gemini(messages: list[dict]) -> dict:
     """Send conversation history to Gemini with automatic retries and parse JSON."""
     t0 = time.perf_counter()
+    TIMEOUT = httpx.Timeout(connect=10.0, read=60.0, write=10.0, pool=10.0)
     if not API_KEY:
         raise ValueError("Missing GEMINI_API_KEY in .env")
 
@@ -59,7 +60,7 @@ def call_gemini(messages: list[dict]) -> dict:
 
     for attempt in range(1, 4):
         try:
-            response = httpx.post(MODEL_URL, headers=headers, json=payload, timeout=60.0)
+            response = httpx.post(MODEL_URL, headers=headers, json=payload, timeout=TIMEOUT)
             response.raise_for_status()
             data = response.json()
             latency = time.perf_counter() - t0
@@ -108,7 +109,7 @@ def triage_incident(incident: IncidentInput, max_steps: int = 5) -> TriageReport
         print(json.dumps(messages, indent=2))
         decision = call_gemini(messages)
         action = decision.get("action")
-
+    
         if action == "call_tool":
             tool_name = decision.get("tool_name")
             service_arg = decision.get("service", incident.service)

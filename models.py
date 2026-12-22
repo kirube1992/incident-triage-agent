@@ -21,3 +21,4 @@ class TriageReport(BaseModel):
     root_cause_summary: str = Field(..., description="Concise 1-2 sentence explanation")
     recommended_action: str = Field(..., description="Immediate next step for on-call engineer")
     escalate_to_human: bool = Field(..., description="True if human page is required immediately")
+ 
