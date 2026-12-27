@@ -116,10 +116,17 @@ def triage_incident(incident: IncidentInput, max_steps: int = 5) -> TriageReport
             print(f"Tool Call: {tool_name}(service='{service_arg}')")
 
             tool_fn = TOOL_REGISTRY.get(tool_name)
+            # if not tool_fn:
+            #     observation = f"Error: Unknown tool '{tool_name}'. Available: {list(TOOL_REGISTRY.keys())}"
+            # else:
+            #     observation = tool_fn(service_arg)
             if not tool_fn:
-                observation = f"Error: Unknown tool '{tool_name}'. Available: {list(TOOL_REGISTRY.keys())}"
+                observation = {"error": f"Unknown tool '{tool_name}'. Available: {list(TOOL_REGISTRY.keys())}"}
             else:
-                observation = tool_fn(service_arg)
+                try:
+                    observation = tool_fn(service_arg)
+                except Exception as exc:
+                    observation = {"error": f"Tool '{tool_name}' failed: {exc}"}
 
             print(f"Observation: {observation}")
 
