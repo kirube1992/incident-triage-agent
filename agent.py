@@ -31,6 +31,9 @@ RULES:
 - Respond ONLY with valid JSON (no markdown fences, no extra text).
 - If you need more information before deciding, respond with:
   {"action": "call_tool", "tool_name": "<name>", "service": "<service_name>"}
+- Set escalate_to_human=true if: severity is SEV1, OR tool failures prevented
+  diagnosis, OR the user describes widespread/severe impact even when tools
+  return UNKNOWN or empty.
 - Once you have gathered service status and logs, respond with the final report:
   {
     "action": "final_answer",
